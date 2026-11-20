@@ -4,10 +4,6 @@
 	- CHANGE: the drawing add-on imports Pillow only to load or clip an image, not when the add-on is imported
 	- BUGFIX: Transformation of non-uniform scaled and rotated `INSERT` entities
 		- {{issue 1500}}
-	- BUGFIX: transform MINSERT `row_spacing` and `column_spacing` in `Insert.transform()`
-		- a rotated grid that is no longer orthogonal raises `InsertTransformationError` and is left unchanged
-		- virtual block references expand that grid into one INSERT per cell
-		- {{issue 1474}}
 ## Version 1.4.5 - 2026-10-16
 id:: 6a36280d-37b5-4664-897c-4755e53e79af
 	- NEW: added PyPI package deployment for Python 3.15 and removed PyPI package deployment for Python 3.10 (end of life)
