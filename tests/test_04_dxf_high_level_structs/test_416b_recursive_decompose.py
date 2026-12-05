@@ -3,8 +3,12 @@
 from typing import List
 import pytest
 import ezdxf
+import math
+
+from ezdxf import bbox
 from ezdxf.disassemble import recursive_decompose
 from ezdxf.entities import Point, Insert
+from ezdxf.math import Vec3
 
 
 @pytest.fixture(scope="module")
@@ -191,6 +195,38 @@ class TestSourceBlockReferences:
         assert blkref1.source_block_reference is blkref0
         # and blkref0 has no source_block_reference
         assert blkref0.source_block_reference is None
+
+
+@pytest.mark.parametrize(
+    ("inner_attribs", "outer_attribs", "expected_end", "uses_fallback"),
+    [
+        (
+            {"rotation": 30},
+            {"xscale": 2},
+            (20 * math.cos(math.radians(30)), 5, 0),
+            True,
+        ),
+        (
+            {"yscale": 0.5, "rotation": -90},
+            {"xscale": 2, "rotation": 90},
+            (10, 0, 0),
+            False,
+        ),
+    ],
+)
+def test_nested_insert_composes_rotation_and_non_uniform_scale(
+    inner_attribs, outer_attribs, expected_end, uses_fallback
+):
+    doc = ezdxf.new()
+    doc.blocks.new("INNER").add_line((0, 0), (10, 0))
+    doc.blocks.new("MIDDLE").add_blockref("INNER", (0, 0), dxfattribs=inner_attribs)
+    outer = doc.modelspace().add_blockref("MIDDLE", (0, 0), dxfattribs=outer_attribs)
+
+    (virtual_entity,) = outer.virtual_entities()
+    assert virtual_entity.dxftype() == ("LINE" if uses_fallback else "INSERT")
+    (line,) = recursive_decompose([outer])
+    assert Vec3(line.dxf.end).isclose(expected_end)
+    assert bbox.extents([outer]).extmax.isclose(expected_end)
 
 
 if __name__ == "__main__":
