@@ -685,10 +685,35 @@ class UniversalFrontend:
         if vp.dxf.status < 1:
             return
 
-        if not vp.is_top_view:
+        if vp.is_top_view:
+            self.pipeline.draw_viewport(vp, self.ctx, self._bbox_cache)
+        else:
             self.log_message("Cannot render non top-view viewports")
+        if self.config.show_viewport_borders:
+            self.draw_viewport_border(vp)
+
+    def draw_viewport_border(self, vp: Viewport) -> None:
+        """Draw the border of the paperspace viewport `vp`. (internal API)"""
+        # The layout flag PLOT_VIEWPORT_BORDERS is ignored on purpose: this flag is
+        # not set in the default layout setup and the option show_viewport_borders
+        # is the only switch for viewport borders.
+        if vp.has_extended_clipping_path:
+            handle = vp.dxf.clipping_boundary_handle
+            if vp.doc is not None and vp.doc.entitydb.get(handle) is not None:
+                # The clipping entity is the border and is drawn as an ordinary
+                # paperspace entity.
+                return
+        properties = self.ctx.resolve_all(vp)
+        self.exec_property_override(vp, properties)
+        if not properties.is_visible:
+            self.skip_entity(vp, "invisible")
             return
-        self.pipeline.draw_viewport(vp, self.ctx, self._bbox_cache)
+        self.pipeline.enter_entity(vp, properties)
+        self.pipeline.set_current_entity_handle(vp.dxf.handle)
+        self.pipeline.draw_path(
+            from_vertices(vp.clipping_rect_corners(), close=True), properties
+        )
+        self.pipeline.exit_entity(vp)
 
     def draw_ole2frame_entity(self, entity: DXFGraphic, properties: Properties) -> None:
         ole2frame = cast(OLE2Frame, entity)

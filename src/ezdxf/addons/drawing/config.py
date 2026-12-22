@@ -249,6 +249,10 @@ class Configuration:
         lineweight_policy:
         text_policy:
         image_policy: the method for drawing IMAGE entities
+        show_viewport_borders: draw the rectangular borders of the paperspace
+            viewports, except the border of the "active" viewport. The layer of the
+            VIEWPORT entity controls the visibility of the border. The layout flag
+            PLOT_VIEWPORT_BORDERS has no effect.
 
     """
 
@@ -275,6 +279,7 @@ class Configuration:
     lineweight_policy: LineweightPolicy = LineweightPolicy.ABSOLUTE
     text_policy: TextPolicy = TextPolicy.FILLING
     image_policy: ImagePolicy = ImagePolicy.DISPLAY
+    show_viewport_borders: bool = False
 
     @staticmethod
     def defaults() -> Configuration:

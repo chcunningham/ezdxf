@@ -664,7 +664,8 @@ class RenderContext:
             # The layer visibility of the VIEWPORT entity does not affect the
             # content of the Viewport. If the layer is off the viewport borders
             # are invisible.
-            return entity.is_visible
+            if not entity.is_visible:
+                return False
 
         entity_layer = resolved_layer or layer_key(self.resolve_layer(entity))
         layer_properties = self.layers.get(entity_layer)
