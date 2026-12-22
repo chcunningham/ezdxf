@@ -47,6 +47,9 @@ from ezdxf.addons.drawing.type_hints import FilterFunc
 from ezdxf.addons.drawing.gfxproxy import DXFGraphicProxy
 from ezdxf.addons.drawing.mtext_complex import complex_mtext_renderer
 from ezdxf.entities import (
+    AcadTableBlockContent,
+    Dimension,
+    MLine,
     DXFEntity,
     DXFGraphic,
     Insert,
@@ -929,12 +932,20 @@ class UniversalFrontend:
                 draw_insert(entity)
             self.ctx.pop_state()
         elif isinstance(entity, SupportsVirtualEntities):
+            # The sub-entities of DIMENSION, ACAD_TABLE and MLINE get the BYBLOCK
+            # properties and the layer "0" from the parent entity, like the
+            # content of a block reference:
+            is_block_like = _has_block_like_content(entity)
+            if is_block_like:
+                self.ctx.push_state(properties)
             # draw_entities() includes the visibility check:
             try:
                 self.draw_entities(virtual_entities(entity))
             except ProxyGraphicError as e:
                 print(str(e))
                 print(POST_ISSUE_MSG)
+            if is_block_like:
+                self.ctx.pop_state()
         else:
             raise TypeError(entity.dxftype())
 
@@ -1014,6 +1025,15 @@ def ignore_text_boxes(paths: Iterable[Path]) -> Iterable[Path]:
         ):
             continue  # skip text box paths
         yield path
+
+
+def _has_block_like_content(entity: DXFGraphic) -> bool:
+    """Returns ``True`` if the sub-entities of `entity` get the BYBLOCK properties
+    from `entity`, like the content of a block reference.
+    """
+    if isinstance(entity, DXFGraphicProxy):
+        entity = entity.entity  # type: ignore
+    return isinstance(entity, (Dimension, AcadTableBlockContent, MLine))
 
 
 def _draw_entities(

@@ -585,5 +585,79 @@ def test_insert_nested_clipping_stacks_balanced(doc, ctx):
     )
 
 
+# BYBLOCK properties of DIMENSION, ACAD_TABLE and MLINE content
+
+
+def draw_entities(doc, entities) -> list:
+    # Create the RenderContext after the layers are defined:
+    frontend = MyTestFrontend(RenderContext(doc), BasicBackend())
+    frontend.draw_entities(entities)
+    return get_result(frontend)
+
+
+@pytest.fixture
+def dim_with_byblock_content(doc, msp):
+    doc.layers.add("DIM", color=3)  # green
+    dim = msp.add_linear_dim(
+        base=(0, 2),
+        p1=(0, 0),
+        p2=(10, 0),
+        dxfattribs={"layer": "DIM", "color": 5, "lineweight": 50},
+    ).render()
+    block = dim.dimension.get_geometry_block()
+    block.delete_all_entities()
+    block.add_line((0, 0), (1, 0), dxfattribs={"color": 0, "lineweight": -2})
+    block.add_line((0, 1), (1, 1), dxfattribs={"color": 256})
+    return dim.dimension
+
+
+def test_dimension_content_gets_byblock_properties(doc, dim_with_byblock_content):
+    result = draw_entities(doc, [dim_with_byblock_content])
+    assert len(result) == 2
+    byblock_line, bylayer_line = result
+    assert byblock_line[3].color == "#0000ff"
+    assert byblock_line[3].lineweight == pytest.approx(0.5)
+    assert byblock_line[3].layer == "DIM"
+    assert bylayer_line[3].color == "#00ff00"
+    assert bylayer_line[3].layer == "DIM"
+
+
+def test_byblock_properties_outside_of_dimension(doc, msp, dim_with_byblock_content):
+    line = msp.add_line((0, 0), (1, 0), dxfattribs={"color": 0})
+    result = draw_entities(doc, [dim_with_byblock_content, line])
+    assert result[-1][3].color == "#ffffff"
+
+
+def test_acad_table_content_gets_byblock_properties(doc):
+    from ezdxf.entities import AcadTableBlockContent
+
+    block = doc.blocks.new_anonymous_block(type_char="T")
+    block.add_line((0, 0), (1, 0), dxfattribs={"color": 0})
+    table = AcadTableBlockContent.new(
+        dxfattribs={"geometry": block.name, "color": 2}, doc=doc
+    )
+    result = draw_entities(doc, [table])
+    assert len(result) == 1
+    assert result[0][3].color == "#ffff00"
+
+
+def test_mline_content_gets_byblock_properties(doc, msp):
+    doc.layers.add("ML", color=3)  # green
+    style = doc.mline_styles.new("BYBLOCK_TEST")
+    style.elements.append(0.5, 0)  # BYBLOCK
+    style.elements.append(-0.5, 256)  # BYLAYER
+    mline = msp.add_mline(
+        [(0, 0), (10, 0)],
+        dxfattribs={
+            "style_name": "BYBLOCK_TEST",
+            "layer": "ML",
+            "color": 5,
+            "lineweight": 50,
+        },
+    )
+    colors = {e[-1].color for e in draw_entities(doc, [mline])}
+    assert colors == {"#0000ff", "#00ff00"}
+
+
 if __name__ == "__main__":
     pytest.main([__file__])
