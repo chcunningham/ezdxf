@@ -233,7 +233,9 @@ def virtual_block_reference_entities(
                 dxftype = entity.dxftype()
                 if dxftype in {"ARC", "CIRCLE"}:
                     if abs(entity.dxf.radius) > ABS_TOL:
-                        yield Ellipse.from_arc(entity).transform(m)
+                        ellipse = Ellipse.from_arc(entity)
+                        ellipse.set_source_of_copy(entity)
+                        yield ellipse.transform(m)
                     else:
                         skipped_entity_callback(
                             entity, f"Invalid radius in entity {str(entity)}."

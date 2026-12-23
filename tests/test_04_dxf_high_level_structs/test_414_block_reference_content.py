@@ -169,6 +169,19 @@ def test_explode_polyline_bulge(doc, msp):
     assert e.dxf.end == (9, 0)
 
 
+def test_ellipses_of_non_uniform_scaled_arcs_have_a_source(doc, msp):
+    blk = doc.blocks.new("Test04")
+    sources = [
+        blk.add_arc((0, 0), radius=1, start_angle=0, end_angle=90),
+        blk.add_circle((0, 0), radius=1),
+        blk.add_lwpolyline([(0, 0, 0.5), (3, 0)], format="xyb"),
+    ]
+    block_ref = msp.add_blockref("Test04", insert=(0, 0), dxfattribs={"yscale": 0.5})
+    entities = list(block_ref.virtual_entities())
+    assert [e.dxftype() for e in entities] == ["ELLIPSE"] * 3
+    assert [e.origin_of_copy for e in entities] == sources
+
+
 def test_explode_blockref_with_attrib(msp):
     blockref = msp.add_blockref("Test1", (20, 10))  # with attrib
     blockref.add_attrib(tag="TAG", text="Text", insert=(1.5, 2.6))
