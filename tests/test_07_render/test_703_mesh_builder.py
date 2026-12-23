@@ -331,6 +331,26 @@ def test_from_polymesh(msp):
     assert len(b.faces) == nfaces
 
 
+@pytest.mark.parametrize(
+    "m_close, n_close, count",
+    [(False, False, 6), (True, False, 8), (False, True, 9), (True, True, 12)],
+)
+def test_from_closed_polymesh(m_close, n_close, count):
+    polymesh = VirtualLayout().add_polymesh(size=(4, 3))
+    for m in range(4):
+        for n in range(3):
+            polymesh.set_mesh_vertex((m, n), (m, n, 0))
+    polymesh.close(m_close, n_close)
+    b = MeshBuilder.from_polyface(polymesh)
+    assert len(b.faces) == count
+
+    faces = [set(face) for face in b.faces_as_vertices()]
+    seam_m = {Vec3(3, 0), Vec3(3, 1), Vec3(0, 1), Vec3(0, 0)}
+    seam_n = {Vec3(0, 2), Vec3(0, 0), Vec3(1, 0), Vec3(1, 2)}
+    assert (seam_m in faces) is m_close
+    assert (seam_n in faces) is n_close
+
+
 @pytest.fixture
 def smoothed_polymesh():
     # 2x2 control points at z=0 and a smooth surface of 3x4 vertices at z=1

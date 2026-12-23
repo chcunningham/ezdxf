@@ -651,15 +651,16 @@ class MeshBuilder:
                 mesh.add_face(face.points())
         elif other.is_polygon_mesh:
             m_count, n_count, vertices = other.get_surface_vertices()  # type: ignore
-            for m in range(m_count - 1):
-                for n in range(n_count - 1):
-                    index = m * n_count + n
+            for m in range(m_count - int(not other.is_m_closed)):
+                for n in range(n_count - int(not other.is_n_closed)):
+                    next_m = (m + 1) % m_count
+                    next_n = (n + 1) % n_count
                     mesh.add_face(
                         (
-                            vertices[index],
-                            vertices[index + 1],
-                            vertices[index + n_count + 1],
-                            vertices[index + n_count],
+                            vertices[m * n_count + n],
+                            vertices[m * n_count + next_n],
+                            vertices[next_m * n_count + next_n],
+                            vertices[next_m * n_count + n],
                         )
                     )
         else:
