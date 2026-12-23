@@ -7,9 +7,10 @@
 from __future__ import annotations
 from typing import Sequence, Optional
 import abc
+import math
 from ezdxf.lldxf import const
 from ezdxf import colors
-from ezdxf.entities.mtext import MText, MTextColumns
+from ezdxf.entities.mtext import MText, MTextColumns, ColumnType
 from ezdxf.entities.textstyle import get_textstyle
 from ezdxf.enums import (
     MTextParagraphAlignment,
@@ -121,6 +122,7 @@ def new_paragraph(
     line_spacing: float = 1,
     width: float = 0,
     default_stops: Optional[Sequence[tl.TabStop]] = None,
+    default_tab_width: float = 0,
 ):
     cap_height = valid_text_height(cap_height)
     if cells:
@@ -138,6 +140,7 @@ def new_paragraph(
             indent=(first, left, right),
             line_spacing=line_spacing,
             tab_stops=tab_stops,
+            default_tab_width=default_tab_width,
         )
         paragraph.append_content(cells)
     else:
@@ -156,6 +159,17 @@ def defined_width(mtext: MText) -> float:
     if width < 1e-6:
         width, height = estimate_mtext_extents(mtext)
     return width
+
+
+def has_unlimited_width(mtext: MText) -> bool:
+    """Returns ``True`` if lines do not wrap because the MTEXT has no defined width."""
+    if mtext.dxf.get("width", 0.0) >= 1e-6:
+        return False
+    columns = mtext.columns
+    if columns is not None and columns.column_type != ColumnType.NONE:
+        return False
+    # the location of the next column requires a defined width
+    return r"\N" not in mtext.text.replace(r"\\", "")
 
 
 def column_heights(columns: MTextColumns) -> list[Optional[float]]:
@@ -247,15 +261,23 @@ class AbstractMTextRenderer(abc.ABC):
                 line_spacing,
                 width,
                 default_stops,
+                default_tab_width,
             )
             layout.append_paragraphs([paragraph])
             cells.clear()
 
         bg_renderer = self.make_bg_renderer(mtext)
-        width = defined_width(mtext)
-        default_stops = make_default_tab_stops(initial_cap_height, width)
+        unlimited_width = has_unlimited_width(mtext)
+        default_stops: list[tl.TabStop] = []
+        default_tab_width = 0.0
+        if unlimited_width:
+            width = math.inf
+            default_tab_width = 4.0 * initial_cap_height
+        else:
+            width = defined_width(mtext)
+            default_stops = make_default_tab_stops(initial_cap_height, width)
         layout = tl.Layout(width=width)
-        if mtext.has_columns:
+        if mtext.has_columns and not unlimited_width:
             columns = mtext.columns
             assert columns is not None
             for height in column_heights(columns):
@@ -298,5 +320,6 @@ class AbstractMTextRenderer(abc.ABC):
 
         if cells:
             append_paragraph()
-
+        if unlimited_width:
+            layout.fit_width()
         return layout

@@ -136,8 +136,8 @@ def test_mtext_size_of_a_single_char(msp):
     mtext = msp.add_mtext("X", dxfattribs={"char_height": 2.0})
     size = mtext_size(mtext)
     assert size.total_height == 2.0
-    assert size.total_width == pytest.approx(1.8794373744139317)
-    assert size.column_width == pytest.approx(1.8794373744139317)
+    assert size.total_width == pytest.approx(1.651707970529136)
+    assert size.column_width == pytest.approx(1.651707970529136)
     assert size.gutter_width == 0.0
     assert size.column_count == 1
     reset_estimation_safety_factor()
@@ -149,7 +149,7 @@ def test_mtext_size_of_a_string(msp):
     mtext = msp.add_mtext("XXX", dxfattribs={"char_height": 2.0})
     size = mtext_size(mtext)
     assert size.total_height == 2.0
-    assert size.total_width == pytest.approx(5.6383121232417945)
+    assert size.total_width == pytest.approx(4.955123911587408)
     assert size.column_width == size.total_width
     assert size.gutter_width == 0.0
     assert size.column_count == 1
@@ -173,7 +173,7 @@ def test_estimate_mtext_extents(msp):
 
 
 @pytest.mark.parametrize(
-    "cap_height, expected", [(2.0, 6.703281982585398), (3.0, 10.054922973878098)]
+    "cap_height, expected", [(2.0, 6.606831882116544), (3.0, 9.910247823174815)]
 )
 def test_mtext_size_of_2_lines(cap_height, expected, msp):
     set_estimation_safety_factor(1.0)

@@ -5,6 +5,7 @@ from typing import Sequence, Iterable, Optional, Tuple, NamedTuple
 from typing_extensions import TypeAlias
 import abc
 import itertools
+import math
 import enum
 
 from ezdxf.math import Matrix44, BoundingBox2d
@@ -819,6 +820,12 @@ class EmptyParagraph(Cell):
     def distribute_content(self, height: Optional[float] = None):
         pass
 
+    def required_width(self) -> float:
+        return 0.0
+
+    def fit_width(self, width: float) -> None:
+        self._width = width
+
     @property
     def distance_to_next_paragraph(self) -> float:
         return self._last_line_spacing
@@ -834,6 +841,7 @@ class Paragraph(Container):
         margins: Optional[Sequence[float]] = None,
         tab_stops: Optional[Sequence[TabStop]] = None,
         renderer: Optional[ContentRenderer] = None,
+        default_tab_width: float = 0.0,
     ):
         super().__init__(width, None, margins, renderer)
         self._align = align
@@ -843,6 +851,9 @@ class Paragraph(Container):
         self._indent_right = right
         self._line_spacing = line_spacing
         self._tab_stops = tab_stops or []
+        # distance of the default tab stops beyond the last defined tab stop,
+        # 0 for no default tab stops
+        self._default_tab_width = default_tab_width
 
         # contains the raw and not distributed content:
         self._cells: list[Cell] = []
@@ -867,6 +878,23 @@ class Paragraph(Container):
 
     def append_content(self, content: Iterable[Cell]):
         self._cells.extend(content)
+
+    def required_width(self) -> float:
+        """Returns the total width required by the distributed lines."""
+        width = 0.0
+        indent = self._indent_first
+        for line in self._lines:
+            width = max(width, max(indent, 0.0) + line.total_width)
+            indent = self._indent_left
+        return width + self._indent_right + self.left_margin + self.right_margin
+
+    def fit_width(self, width: float) -> None:
+        """Set the total width without redistributing the content."""
+        self._content_width = width - self.left_margin - self.right_margin
+        first = True
+        for line in self._lines:
+            line.set_line_width(self.line_width(first))
+            first = False
 
     def line_width(self, first: bool) -> float:
         indent = self._indent_right
@@ -924,11 +952,8 @@ class Paragraph(Container):
             if align in (ParagraphAlignment.LEFT, ParagraphAlignment.JUSTIFIED):
                 indent = self._indent_first if first else self._indent_left
                 tab_stops = shift_tab_stops(self._tab_stops, -indent, width)
-                return (
-                    LeftLine(width, tab_stops)
-                    if align == ParagraphAlignment.LEFT
-                    else JustifiedLine(width, tab_stops)
-                )
+                cls = LeftLine if align == ParagraphAlignment.LEFT else JustifiedLine
+                return cls(width, tab_stops, self._default_tab_width, indent)
             elif align == ParagraphAlignment.RIGHT:
                 return RightLine(width)
             elif align == ParagraphAlignment.CENTER:
@@ -1034,6 +1059,7 @@ class Paragraph(Container):
             self._margins,
             self._tab_stops,
             self.renderer,
+            self._default_tab_width,
         )
         paragraph.append_content(cells)
         return paragraph
@@ -1132,6 +1158,16 @@ class Column(Container):
             if rest is not None:
                 remainder.append(rest)
         return remainder
+
+    def required_width(self) -> float:
+        """Returns the content width required by the distributed paragraphs."""
+        return max((p.required_width() for p in self._paragraphs), default=0.0)
+
+    def fit_width(self, width: float) -> None:
+        """Set the content width without redistributing the paragraphs."""
+        self._content_width = width
+        for paragraph in self._paragraphs:
+            paragraph.fit_width(width)
 
 
 class Layout(Container):
@@ -1277,6 +1313,17 @@ class Layout(Container):
         if self._current_column >= len(self._columns):
             self._new_column()
 
+    def fit_width(self) -> None:
+        """Set the width of all columns to the width required by the content. This is
+        the final step for layouts of unlimited width (``math.inf``), which do not
+        wrap lines.
+        """
+        width = max((c.required_width() for c in self._columns), default=0.0)
+        self._reference_column_width = width
+        self._content_width = width
+        for column in self._columns:
+            column.fit_width(width)
+
 
 def linear_placing(cells: Sequence[Cell], x: float, y: float):
     for cell in cells:
@@ -1408,6 +1455,9 @@ class AbstractLine(ContentCell):  # ABC
     def line_width(self) -> float:
         return self._width
 
+    def set_line_width(self, width: float) -> None:
+        self._width = width
+
     @property
     def total_width(self) -> float:
         width: float = 0.0
@@ -1453,9 +1503,17 @@ class AbstractLine(ContentCell):  # ABC
 class LeftLine(AbstractLine):
     has_tab_support = True
 
-    def __init__(self, width: float, tab_stops: Optional[Sequence[TabStop]] = None):
+    def __init__(
+        self,
+        width: float,
+        tab_stops: Optional[Sequence[TabStop]] = None,
+        default_tab_width: float = 0.0,
+        indent: float = 0.0,
+    ):
         super().__init__(width=width)
         self._tab_stops = tab_stops or []  # tab stops relative to line start
+        self._default_tab_width = default_tab_width
+        self._indent = indent
 
     def _append_line_cell(
         self, cell: Cell, offset: float, locked: bool = False
@@ -1547,7 +1605,19 @@ class LeftLine(AbstractLine):
                 return tab
             elif tab.kind == TabStopType.RIGHT and tab.pos > right:
                 return tab
-        return None
+        return self._next_default_tab_stop(left)
+
+    def _next_default_tab_stop(self, left: float) -> Optional[TabStop]:
+        tab_width = self._default_tab_width
+        if tab_width <= 0.0 or not math.isfinite(left):
+            return None
+        # default tab stops are relative to the paragraph border and located beyond
+        # the last defined tab stop
+        start = max(left, -self._indent)
+        if self._tab_stops:
+            start = max(start, self._tab_stops[-1].pos)
+        index = math.floor((start + self._indent) / tab_width + 1e-9) + 1
+        return TabStop(index * tab_width - self._indent)
 
 
 def content_width(cells: Iterable[Cell]) -> float:
