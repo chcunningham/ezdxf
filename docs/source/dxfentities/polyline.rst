@@ -247,6 +247,8 @@ Inherited DXF Attributes :ref:`Common graphical DXF attributes`
 
     .. attribute:: is_face_record
 
+    .. attribute:: is_spline_frame_control_point
+
     .. method:: format(format='xyz') -> Sequence
 
         Return formatted vertex components as tuple.

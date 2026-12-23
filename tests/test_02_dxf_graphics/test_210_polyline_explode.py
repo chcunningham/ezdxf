@@ -215,3 +215,18 @@ def test_polyface_virtual_entities():
     assert len(vertices) == 8
     assert (-0.5, -0.5, -0.5) in vertices
     assert (0.5, 0.5, 0.5) in vertices
+
+
+@pytest.mark.parametrize("is_3d", [False, True])
+def test_virtual_entities_without_spline_frame_control_points(msp, is_3d):
+    add_polyline = msp.add_polyline3d if is_3d else msp.add_polyline2d
+    polyline = add_polyline([])
+    polyline.append_vertices([(0, 0), (5, 10), (10, 0)], dxfattribs={"flags": 16})
+    polyline.append_vertices([(0, 0), (5, 5), (10, 0)], dxfattribs={"flags": 8})
+
+    lines = list(polyline.virtual_entities())
+
+    assert [(e.dxf.start, e.dxf.end) for e in lines] == [
+        ((0, 0), (5, 5)),
+        ((5, 5), (10, 0)),
+    ]

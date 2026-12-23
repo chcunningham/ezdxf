@@ -1088,6 +1088,13 @@ class DXFVertex(DXFGraphic):
     def is_face_record(self) -> bool:
         return (self.dxf.flags & self.FACE_FLAGS) == self.POLYFACE_MESH_VERTEX
 
+    @property
+    def is_spline_frame_control_point(self) -> bool:
+        """``True`` if the vertex is a control point of a spline-fit polyline, these
+        vertices are not located on the visible curve.
+        """
+        return bool(self.dxf.flags & self.SPLINE_FRAME_CONTROL_POINT)
+
     def transform(self, m: Matrix44) -> DXFVertex:
         """Transform the VERTEX entity by transformation matrix `m` inplace."""
         if self.is_face_record:

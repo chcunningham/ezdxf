@@ -24,6 +24,7 @@ from ezdxf.entities import (
     DXFEntity,
     Polymesh,
     LWPolyline,
+    Polyline,
     PolylinePath,
     EdgePath,
     Hatch,
@@ -576,6 +577,15 @@ def test_3d_polyline():
     assert path.start == (1, 1, 1)
     assert path.end == (2, 2, 2)
     assert len(path) == 2
+
+
+@pytest.mark.parametrize("flags", [0, Polyline.POLYLINE_3D])
+def test_spline_fit_polyline_without_control_points(flags):
+    pline = Polyline.new(dxfattribs={"flags": flags})
+    pline.append_vertices([(0, 0), (5, 10), (10, 0)], dxfattribs={"flags": 16})
+    pline.append_vertices([(0, 0), (5, 5), (10, 0)], dxfattribs={"flags": 8})
+    path = make_path(pline)
+    assert list(path.control_vertices()) == [(0, 0), (5, 5), (10, 0)]
 
 
 POLYLINE_POINTS = [
