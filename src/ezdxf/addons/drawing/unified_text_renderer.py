@@ -20,24 +20,22 @@ class UnifiedTextRenderer(TextRenderer):
     """
 
     def __init__(self) -> None:
-        self._font_cache: dict[str, fonts.AbstractFont] = dict()
+        self._font_cache: dict[fonts.FontFace, fonts.AbstractFont] = dict()
 
     def get_font(self, font_face: fonts.FontFace) -> fonts.AbstractFont:
-        if not font_face.filename and font_face.family:
-            found = fonts.find_best_match(
-                family=font_face.family,
-                weight=700 if font_face.is_bold else 400,
-                italic=font_face.is_italic,
-            )
-            if found is not None:
-                font_face = found
-        key = font_face.filename.lower()
         try:
-            return self._font_cache[key]
+            return self._font_cache[font_face]
         except KeyError:
             pass
-        abstract_font = fonts.make_font(font_face.filename, 1.0)
-        self._font_cache[key] = abstract_font
+        font_name = font_face.filename
+        if not font_name and font_face.family:
+            # same font as used by the MTEXT layout engine to measure the text
+            try:
+                font_name = fonts.find_font_file_name(font_face)
+            except fonts.FontNotFoundError:
+                pass  # make_font() returns the last resort font
+        abstract_font = fonts.make_font(font_name, 1.0)
+        self._font_cache[font_face] = abstract_font
         return abstract_font
 
     def is_stroke_font(self, font_face: fonts.FontFace) -> bool:
