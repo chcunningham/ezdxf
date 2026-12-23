@@ -1,9 +1,11 @@
 # Copyright (c) 2020, Manfred Moitzi
 # License: MIT License
 import pytest
+import math
 import ezdxf
 from ezdxf.render.trace import TraceBuilder, LinearTrace, CurvedTrace
-from ezdxf.math import BSpline, Vec2, BoundingBox
+from ezdxf.entities import Polyline
+from ezdxf.math import BSpline, Vec2, BoundingBox, BoundingBox2d
 
 
 def test_trace_builder_init():
@@ -164,6 +166,25 @@ def test_issue_191():
     trace = TraceBuilder.from_polyline(e, segments=64)
     assert len(trace) == 1
     assert len(list(trace.faces())) == 32
+
+
+def test_curve_fit_polyline_includes_extra_vertices():
+    # half circle of two arcs, the 2nd vertex was added by curve-fitting
+    bulge = -math.tan(math.pi / 8)
+    polyline = Polyline.new(dxfattribs={"default_start_width": 0.2})
+    polyline.dxf.default_end_width = 0.2
+    polyline.append_vertex((-1, 0), dxfattribs={"bulge": bulge})
+    polyline.append_vertex((0, 1), dxfattribs={"bulge": bulge, "flags": 1})
+    polyline.append_vertex((1, 0))
+
+    trace = TraceBuilder.from_polyline(polyline, segments=64)
+
+    bbox = BoundingBox2d()
+    for face in trace.faces():
+        bbox.extend(face)
+    assert bbox.extmax.y == pytest.approx(1.1)
+    assert bbox.extmax.x == pytest.approx(1.1)
+    assert bbox.extmin.x == pytest.approx(-1.1)
 
 
 def test_nearly_horizontal_parallel_lines_in_linear_trace_builder():

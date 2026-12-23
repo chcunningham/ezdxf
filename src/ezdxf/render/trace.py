@@ -16,7 +16,7 @@ from collections import namedtuple
 import math
 import numpy as np
 
-from ezdxf.lldxf.const import VTX_EXTRA_VERTEX_CREATED, VTX_SPLINE_FRAME_CONTROL_POINT
+from ezdxf.lldxf.const import VTX_SPLINE_FRAME_CONTROL_POINT
 from ezdxf.math import (
     Vec2,
     Vec3,
@@ -416,7 +416,7 @@ def should_include_vertex_for_rendering(vertex_flags: int) -> bool:
 
     According to the DXF specification:
     - Flag 0: Straight-segment vertex (include)
-    - Flag 1: Extra curve-fit vertex (exclude - auto-generated)
+    - Flag 1: Extra curve-fit vertex (include - connects two arcs of the curve)
     - Flag 2: Curve-fit tangent vertex (include - carries tangent info)
     - Flag 8: Spline-vertex (fit-point) for 2D spline (include)
     - Flag 16: Spline-frame control point (exclude - internal calculation only)
@@ -427,16 +427,13 @@ def should_include_vertex_for_rendering(vertex_flags: int) -> bool:
     Returns:
         True if the vertex should be included in rendering, False otherwise
     """
-    # Exclude extra vertices created by curve-fitting (flag 1)
-    if vertex_flags & VTX_EXTRA_VERTEX_CREATED:
-        return False
-
     # Exclude spline frame control points (flag 16)
     if vertex_flags & VTX_SPLINE_FRAME_CONTROL_POINT:
         return False
 
     # Include all other vertex types:
     # - Flag 0: Regular straight-segment vertices
+    # - Flag 1: Extra curve-fit vertices, the bulge values are relative to them
     # - Flag 2: Curve-fit tangent vertices (carry tangent direction)
     # - Flag 8: Spline fit-points
     return True
