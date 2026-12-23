@@ -650,15 +650,16 @@ class MeshBuilder:
             for face in faces:
                 mesh.add_face(face.points())
         elif other.is_polygon_mesh:
-            vertices = other.get_mesh_vertex_cache()  # type: ignore
-            for m in range(other.dxf.m_count - 1):
-                for n in range(other.dxf.n_count - 1):
+            m_count, n_count, vertices = other.get_surface_vertices()  # type: ignore
+            for m in range(m_count - 1):
+                for n in range(n_count - 1):
+                    index = m * n_count + n
                     mesh.add_face(
                         (
-                            vertices[m, n],
-                            vertices[m, n + 1],
-                            vertices[m + 1, n + 1],
-                            vertices[m + 1, n],
+                            vertices[index],
+                            vertices[index + 1],
+                            vertices[index + n_count + 1],
+                            vertices[index + n_count],
                         )
                     )
         else:

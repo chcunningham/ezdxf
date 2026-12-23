@@ -917,6 +917,22 @@ class Polymesh(Polyline):
         """
         return MeshVertexCache(self)
 
+    def get_surface_vertices(self) -> tuple[int, int, list[Vec3]]:
+        """Returns the size of the visible surface in m- and n-direction and its
+        vertices in row-major order.
+
+        A smoothed mesh stores the vertices of the smooth surface in addition to the
+        control points. (internal API)
+
+        """
+        dxf = self.dxf
+        surface = [v for v in self.vertices if not v.is_spline_frame_control_point]
+        m_count, n_count = dxf.m_smooth_density, dxf.n_smooth_density
+        if len(surface) == len(self.vertices) or len(surface) != m_count * n_count:
+            surface = self.vertices
+            m_count, n_count = dxf.m_count, dxf.n_count
+        return m_count, n_count, [Vec3(v.dxf.location) for v in surface]
+
 
 class MeshVertexCache:
     """Cache mesh vertices in a dict, keys are 0-based (row, col)-tuples.

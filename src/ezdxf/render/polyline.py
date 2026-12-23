@@ -169,10 +169,8 @@ def virtual_polymesh_entities(polyline: Polyline) -> Iterable[Face3d]:
     assert polymesh.is_polygon_mesh
 
     doc = polymesh.doc
-    mesh = polymesh.get_mesh_vertex_cache()
+    m_count, n_count, vertices = polymesh.get_surface_vertices()
     dxfattribs = polymesh.graphic_properties()
-    m_count = polymesh.dxf.m_count
-    n_count = polymesh.dxf.n_count
     m_range = m_count - int(not polymesh.is_m_closed)
     n_range = n_count - int(not polymesh.is_n_closed)
 
@@ -181,10 +179,10 @@ def virtual_polymesh_entities(polyline: Polyline) -> Iterable[Face3d]:
             next_m = (m + 1) % m_count
             next_n = (n + 1) % n_count
 
-            dxfattribs["vtx0"] = mesh[m, n]
-            dxfattribs["vtx1"] = mesh[next_m, n]
-            dxfattribs["vtx2"] = mesh[next_m, next_n]
-            dxfattribs["vtx3"] = mesh[m, next_n]
+            dxfattribs["vtx0"] = vertices[m * n_count + n]
+            dxfattribs["vtx1"] = vertices[next_m * n_count + n]
+            dxfattribs["vtx2"] = vertices[next_m * n_count + next_n]
+            dxfattribs["vtx3"] = vertices[m * n_count + next_n]
             yield factory.new(dxftype="3DFACE", dxfattribs=dxfattribs, doc=doc)  # type: ignore
 
 

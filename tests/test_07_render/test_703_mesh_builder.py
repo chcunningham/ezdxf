@@ -331,6 +331,36 @@ def test_from_polymesh(msp):
     assert len(b.faces) == nfaces
 
 
+@pytest.fixture
+def smoothed_polymesh():
+    # 2x2 control points at z=0 and a smooth surface of 3x4 vertices at z=1
+    polymesh = VirtualLayout().add_polymesh(size=(2, 2))
+    for vertex in polymesh.vertices:
+        vertex.dxf.flags |= vertex.SPLINE_FRAME_CONTROL_POINT
+    polymesh.append_vertices(
+        [(m, n, 1) for m in range(3) for n in range(4)],
+        dxfattribs={"flags": 8},
+    )
+    polymesh.dxf.flags |= polymesh.SPLINE_FIT_VERTICES_ADDED
+    polymesh.dxf.m_smooth_density = 3
+    polymesh.dxf.n_smooth_density = 4
+    return polymesh
+
+
+def test_from_smoothed_polymesh(smoothed_polymesh):
+    b = MeshBuilder.from_polyface(smoothed_polymesh)
+    assert len(b.faces) == 6
+    assert set(b.vertices) == {Vec3(m, n, 1) for m in range(3) for n in range(4)}
+
+
+def test_virtual_entities_of_smoothed_polymesh(smoothed_polymesh):
+    faces = list(smoothed_polymesh.virtual_entities())
+    assert len(faces) == 6
+    assert faces[0].dxf.vtx0 == (0, 0, 1)
+    assert faces[0].dxf.vtx2 == (1, 1, 1)
+    assert faces[-1].dxf.vtx2 == (2, 3, 1)
+
+
 def test_from_polyface_type_error(msp):
     polyline = msp.add_polyline3d([(0, 0, 0), (1, 0, 0)])
     with pytest.raises(TypeError):
