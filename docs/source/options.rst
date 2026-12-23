@@ -69,6 +69,7 @@ File Structure:
     store_proxy_graphics = true
     log_unprocessed_tags = false
     filter_invalid_xdata_group_codes = true
+    max_curve_span = 90
     write_fixed_meta_data_for_testing = false
     disable_c_ext = false
 
@@ -283,6 +284,23 @@ Shortcut attribute:
 .. attribute:: store_proxy_graphics
 
     (Read/Write)  Export proxy graphics if ``True``, default is ``True``.
+
+Maximum Curve Span
+++++++++++++++++++
+
+The :mod:`ezdxf.path` module represents arcs by cubic Bézier-curves. A single curve
+for each quarter of a circle deviates by 2.7e-4 of the radius from the true arc, this
+is 0.27 m for a circle with a radius of 1 km. A smaller angle creates more curves and
+more precise paths, the deviation is 6.6e-8 of the radius for an angle of 22.5 degrees.
+
+Config file key: ``max_curve_span``
+
+Shortcut attribute:
+
+.. attribute:: max_curve_span
+
+    (Read/Write) Maximum angle in degrees of an arc that is represented by a single
+    Bézier-curve, default is 90.
 
 Support Directories
 +++++++++++++++++++

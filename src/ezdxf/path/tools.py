@@ -11,6 +11,7 @@ from typing import (
 import math
 import numpy as np
 
+from ezdxf._options import options
 from ezdxf.math import (
     Vec2,
     Vec3,
@@ -557,7 +558,8 @@ def add_ellipse(
         ellipse: ellipse parameters as :class:`~ezdxf.math.ConstructionEllipse`
             object
         segments: count of Bèzier-curve segments, at least one segment for
-            each quarter (pi/2), ``1`` for as few as possible.
+            each :attr:`ezdxf.options.max_curve_span` (90 degrees by default),
+            ``1`` for as few as possible.
         reset: set start point to start of ellipse if path is empty
 
     """
@@ -565,7 +567,15 @@ def add_ellipse(
         return
     if len(path) == 0 and reset:
         path.start = ellipse.start_point
-    add_bezier4p(path, cubic_bezier_from_ellipse(ellipse, segments))
+    add_bezier4p(path, _ellipse_curves(ellipse, segments))
+
+
+def _ellipse_curves(
+    ellipse: ConstructionEllipse, segments: int = 1
+) -> Iterable[Bezier4P]:
+    max_span = math.radians(options.max_curve_span)
+    min_segments = math.ceil(ellipse.param_span / max_span - 1e-9)
+    return cubic_bezier_from_ellipse(ellipse, max(segments, min_segments))
 
 
 def add_bezier4p(path: Path, curves: Iterable[Bezier4P]) -> None:
@@ -667,7 +677,7 @@ def add_2d_polyline(
                 math.degrees(angles[i]),
                 math.degrees(angles[i + 1]),
             )
-            curves.extend(list(cubic_bezier_from_ellipse(ellipse)))
+            curves.extend(list(_ellipse_curves(ellipse)))
         curve0 = curves[0]
         cp0 = curve0.control_points[0]
         if cp0.isclose(p2, rel_tol=IS_CLOSE_TOL, abs_tol=0):

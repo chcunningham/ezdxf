@@ -62,6 +62,7 @@ def default_config() -> ConfigParser:
         "STORE_PROXY_GRAPHICS": "true",
         "LOG_UNPROCESSED_TAGS": "false",
         "FILTER_INVALID_XDATA_GROUP_CODES": "true",
+        "MAX_CURVE_SPAN": "90",
         "WRITE_FIXED_META_DATA_FOR_TESTING": "false",
         "DISABLE_C_EXT": "false",
     }
@@ -144,6 +145,7 @@ class Options:
         self._config = load_config_files(paths)
         # needs fast access:
         self.log_unprocessed_tags = True
+        self.max_curve_span = 90.0
         # Activate/deactivate Matplotlib support (e.g. for testing)
         self._use_c_ext = False  # set ezdxf.acc.__init__!
         self.debug = False
@@ -168,6 +170,9 @@ class Options:
         self.log_unprocessed_tags = self.get_bool(
             Options.CORE, "LOG_UNPROCESSED_TAGS", default=True
         )
+        self.max_curve_span = self.get_float(
+            Options.CORE, "MAX_CURVE_SPAN", default=90.0
+        )
 
     def rewrite_cached_options(self):
         # rewrite cached options
@@ -176,6 +181,7 @@ class Options:
             "LOG_UNPROCESSED_TAGS",
             boolstr(self.log_unprocessed_tags),
         )
+        self._config.set(Options.CORE, "MAX_CURVE_SPAN", str(self.max_curve_span))
 
     @property
     def loaded_config_files(self) -> tuple[Path, ...]:
