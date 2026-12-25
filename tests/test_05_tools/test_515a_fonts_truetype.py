@@ -6,6 +6,7 @@ import platform
 
 from ezdxf.math import BoundingBox2d
 from ezdxf.fonts import fonts
+from ezdxf.fonts.font_manager import FontManager
 
 TEST_FONTS = [
     ("LiberationSans-Regular.ttf", "Liberation Sans"),
@@ -227,6 +228,69 @@ class TestTrueTypeFont:
         )
         assert box.size.x > 19
         assert box.size.y > 3
+
+
+class TestFontAdjustment:
+    FONT = "LiberationSans-Regular.ttf"
+
+    @pytest.fixture
+    def font_manager(self, monkeypatch):
+        font_manager = FontManager()
+        font_manager.loads(fonts.font_manager.dumps())
+        monkeypatch.setattr(fonts, "font_manager", font_manager)
+        return font_manager
+
+    @pytest.fixture
+    def cap_height(self, font_manager):
+        """Returns the measured cap height of the font in font units."""
+        font = fonts.make_font(self.FONT, 1.0)
+        return font.glyph_cache.font_measurements.cap_height
+
+    def test_unadjusted_font(self, font_manager):
+        assert font_manager.get_adjustment(self.FONT) == (0.0, 1.0)
+
+    def test_cap_height_adjustment(self, font_manager, cap_height):
+        width = fonts.make_font(self.FONT, 2.5).text_width("1234")
+        font_manager.set_adjustment(self.FONT, cap_height=cap_height * 2.0)
+        font = fonts.make_font(self.FONT, 2.5)
+        assert font.text_width("1234") == pytest.approx(width / 2.0)
+        assert font.measurements.cap_height == pytest.approx(2.5)
+        box = BoundingBox2d(font.text_path("1").control_vertices())
+        assert box.size.y == pytest.approx(1.25, rel=0.05)
+
+    def test_width_factor_adjustment(self, font_manager):
+        font = fonts.make_font(self.FONT, 2.5)
+        width = font.text_width("1234")
+        space = font.space_width()
+        size = BoundingBox2d(font.text_path("1234").control_vertices()).size
+        font_manager.set_adjustment(self.FONT, width_factor=0.5)
+        font = fonts.make_font(self.FONT, 2.5)
+        assert font.text_width("1234") == pytest.approx(width / 2.0)
+        assert font.space_width() == pytest.approx(space / 2.0)
+        box = BoundingBox2d(font.text_path("1234").control_vertices())
+        assert box.size.x == pytest.approx(size.x / 2.0)
+        assert box.size.y == pytest.approx(size.y)
+
+    def test_adjustment_applies_to_font_name_synonyms(self, font_manager):
+        width = fonts.make_font(self.FONT, 2.5).text_width("1234")
+        font_manager.add_synonyms({self.FONT: "MyArial.ttf"}, reverse=False)
+        font_manager.set_adjustment(self.FONT, width_factor=0.5)
+        font = fonts.make_font("MyArial.ttf", 2.5)
+        assert font.text_width("1234") == pytest.approx(width / 2.0)
+
+    def test_clear_removes_adjustments(self, font_manager):
+        font_manager.set_adjustment(self.FONT, width_factor=0.5)
+        font_manager.clear()
+        assert font_manager.get_adjustment(self.FONT) == (0.0, 1.0)
+
+
+def test_clear_font_manager_removes_cached_matches():
+    font_manager = FontManager()
+    assert font_manager.find_best_match(family="Liberation Sans") is None
+    font_manager.clear()
+    font_manager.loads(fonts.font_manager.dumps())
+    font_face = font_manager.find_best_match(family="Liberation Sans")
+    assert font_face.filename == "LiberationSans-Regular.ttf"
 
 
 # This test works when testing only this test script in PyCharm or with pytest, but does

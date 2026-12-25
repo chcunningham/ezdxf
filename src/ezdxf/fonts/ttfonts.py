@@ -7,7 +7,7 @@ from fontTools.ttLib import TTFont
 
 from ezdxf.math import Matrix44, UVec, BoundingBox2d
 from ezdxf.path import Path
-from .font_manager import FontManager, UnsupportedFont
+from .font_manager import FontManager, UnsupportedFont, FontAdjustment, NO_ADJUSTMENT
 from .font_measurements import FontMeasurements
 from .glyphs import GlyphPath, Glyphs
 
@@ -70,7 +70,10 @@ def get_fontname(font: TTFont) -> str:
 
 
 class TTFontRenderer(Glyphs):
-    def __init__(self, font: TTFont, kerning=False):
+    def __init__(
+        self, font: TTFont, kerning=False, adjustment: FontAdjustment = NO_ADJUSTMENT
+    ):
+        self.adjustment = adjustment
         self._glyph_path_cache: dict[str, GlyphPath] = dict()
         self._generic_glyph_cache: dict[str, Any] = dict()
         self._glyph_width_cache: dict[str, float] = dict()
@@ -98,8 +101,10 @@ class TTFontRenderer(Glyphs):
         bbox = BoundingBox2d(self.get_glyph_path("x").control_vertices())
         baseline = bbox.extmin.y
         x_height = bbox.extmax.y - baseline
-        bbox = BoundingBox2d(self.get_glyph_path("A").control_vertices())
-        cap_height = bbox.extmax.y - baseline
+        cap_height = self.adjustment.cap_height
+        if cap_height <= 0.0:
+            bbox = BoundingBox2d(self.get_glyph_path("A").control_vertices())
+            cap_height = bbox.extmax.y - baseline
         bbox = BoundingBox2d(self.get_glyph_path("p").control_vertices())
         descender_height = baseline - bbox.extmin.y
         return FontMeasurements(
@@ -159,7 +164,7 @@ class TTFontRenderer(Glyphs):
         requires_kerning = isinstance(self.kerning, KerningTable)
         resize_factor = self.get_scaling_factor(cap_height)
         y_factor = resize_factor
-        x_factor = resize_factor * width_factor
+        x_factor = resize_factor * width_factor * self.adjustment.width_factor
         # set scaling factor:
         m = Matrix44.scale(x_factor, y_factor, 1.0)
         # set vertical offset:
@@ -181,7 +186,7 @@ class TTFontRenderer(Glyphs):
 
     def detect_space_width(self) -> float:
         """Returns the space width for the raw (unscaled) font."""
-        return self.get_glyph_width(" ")
+        return self.get_glyph_width(" ") * self.adjustment.width_factor
 
     def _get_text_length_with_kerning(self, s: str, cap_height: float = 1.0) -> float:
         length = 0.0
@@ -196,6 +201,7 @@ class TTFontRenderer(Glyphs):
     def get_text_length(
         self, s: str, cap_height: float = 1.0, width_factor: float = 1.0
     ) -> float:
+        width_factor *= self.adjustment.width_factor
         if isinstance(self.kerning, KerningTable):
             return self._get_text_length_with_kerning(s, cap_height) * width_factor
         width = self.get_glyph_width

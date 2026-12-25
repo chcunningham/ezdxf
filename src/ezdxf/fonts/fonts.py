@@ -550,15 +550,17 @@ class TrueTypeFont(_CachedFont):
     def create_cache(self, ttf: str) -> Glyphs:
         from .ttfonts import TTFontRenderer
 
-        key = pathlib.Path(ttf).name.lower()
-        try:
-            return self._glyph_caches[key]
-        except KeyError:
-            pass
+        # key is the font file in use, a font name synonym or a missing font
+        # resolves to the same font file
+        key = font_manager.get_font_face(ttf).filename.lower()
+        adjustment = font_manager.get_adjustment(key)
+        cache = self._glyph_caches.get(key)
+        if isinstance(cache, TTFontRenderer) and cache.adjustment == adjustment:
+            return cache
         try:
             tt_font = font_manager.get_ttf_font(ttf)
             try:  # see issue #990
-                cache = TTFontRenderer(tt_font)
+                cache = TTFontRenderer(tt_font, adjustment=adjustment)
             except Exception:
                 raise UnsupportedFont
         except UnsupportedFont:

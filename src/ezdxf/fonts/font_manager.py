@@ -52,6 +52,18 @@ DEFAULT_FONTS = [
 CURRENT_CACHE_VERSION = 2
 
 
+class FontAdjustment(NamedTuple):
+    """Adjusts the size of a TrueType font, e.g. to render a metric-compatible
+    replacement font at the size of the original font.
+    """
+
+    cap_height: float = 0.0  # in font units, 0 = measured height of "A"
+    width_factor: float = 1.0
+
+
+NO_ADJUSTMENT = FontAdjustment()
+
+
 class CacheEntry(NamedTuple):
     file_path: Path  # full file path e.g. "C:\Windows\Fonts\DejaVuSans.ttf"
     font_face: FontFace
@@ -244,6 +256,7 @@ class FontManager:
         self.platform = platform.system()
         self._font_cache: FontCache = FontCache()
         self._match_cache: dict[int, Optional[FontFace]] = dict()
+        self._adjustments: dict[str, FontAdjustment] = dict()
         self._loaded_ttf_fonts: dict[str, TTFont] = dict()
         self._loaded_shape_file_glyph_caches: dict[str, shapefile.GlyphCache] = dict()
         self._loaded_lff_glyph_caches: dict[str, lff.GlyphCache] = dict()
@@ -259,8 +272,36 @@ class FontManager:
 
     def clear(self) -> None:
         self._font_cache = FontCache()
+        self._match_cache.clear()
+        self._adjustments.clear()
         self._loaded_ttf_fonts.clear()
         self._fallback_font_name = ""
+
+    def set_adjustment(
+        self, font_name: str, cap_height: float = 0.0, width_factor: float = 1.0
+    ) -> None:
+        """Renders the TrueType font file `font_name` with the given `cap_height` in
+        font units instead of the measured height of the letter "A" and stretches the
+        text horizontally by `width_factor`.
+
+        This adjusts a metric-compatible replacement font to the size of the original
+        font, e.g. the font "LiberationSans-Regular.ttf" has the same advance widths as
+        "Arial.ttf", but a smaller letter "A".
+
+        Args:
+            font_name: font file name without parent directories, e.g.
+                "LiberationSans-Regular.ttf"
+            cap_height: cap height in font units, 0 for the measured height of "A"
+            width_factor: horizontal stretch factor
+
+        """
+        self._adjustments[FontCache.key(font_name)] = FontAdjustment(
+            float(cap_height), float(width_factor)
+        )
+
+    def get_adjustment(self, font_name: str) -> FontAdjustment:
+        """Returns the :class:`FontAdjustment` of the TrueType font file `font_name`."""
+        return self._adjustments.get(FontCache.key(font_name), NO_ADJUSTMENT)
 
     def fallback_font_name(self) -> str:
         fallback_name = self._fallback_font_name
