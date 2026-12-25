@@ -433,6 +433,16 @@ class DXFPolygon(DXFGraphic):
             self.dxf.pattern_scale *= relative_factor
             # update absolute pattern rotation angle
             self.dxf.pattern_angle += rotation_angle
+        if self.gradient:
+            # The lines of equal color are perpendicular to the gradient direction.
+            # Transform these lines to support non-uniform scaling.
+            color_line_angle = self.gradient.rotation + 90.0
+            self.gradient.rotation = (
+                ocs.transform_deg_angle(color_line_angle) - 90.0
+            ) % 360.0
+        if self.seeds:
+            seeds = [ocs.transform_2d_vertex(s, elevation) for s in self.seeds]
+            self.seeds = [(s.x, s.y) for s in seeds]
         self.post_transform(m)
         return self
 
