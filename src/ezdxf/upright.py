@@ -202,7 +202,8 @@ def _flip_polygon(polygon: DXFPolygon) -> None:
         _flip_boundary_path(p)
     if polygon.gradient:
         polygon.gradient.rotation = _flip_deg_angle(polygon.gradient.rotation) % 360.0
-    polygon.seeds = [(-seed[0], seed[1]) for seed in polygon.seeds]
+    if polygon.seeds:
+        polygon.seeds = [(-seed[0], seed[1]) for seed in polygon.seeds]
     _flip_elevation(polygon.dxf)
     polygon.dxf.discard("extrusion")
 
