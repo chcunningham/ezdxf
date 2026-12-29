@@ -13,9 +13,6 @@ from typing_extensions import TypeAlias
 import abc
 
 import numpy as np
-import PIL.Image
-import PIL.ImageDraw
-import PIL.ImageOps
 
 
 from ezdxf.colors import RGB
@@ -706,6 +703,10 @@ def _mask_image(image_data: ImageData, outer_bounds: list[BkPoints2d]) -> None:
             [(0, 0) (width, 0), (width, height), (0, height)]
 
     """
+    # Pillow is imported only when an image is clipped, not for every drawing.
+    import PIL.Image
+    import PIL.ImageDraw
+
     clip_polygon = [(p.x, p.y) for p in image_data.pixel_boundary_path.vertices()]
     # create an empty image
     clipping_image = PIL.Image.new("L", image_data.image_size(), 0)

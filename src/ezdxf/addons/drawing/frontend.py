@@ -18,9 +18,6 @@ import pathlib
 import logging
 import time
 
-import PIL.Image
-import PIL.ImageEnhance
-import PIL.ImageDraw
 import numpy as np
 
 
@@ -95,6 +92,7 @@ from ezdxf import xclip
 from .type_hints import Color
 
 if TYPE_CHECKING:
+    import PIL.Image
     from .pipeline import AbstractPipeline
 
 __all__ = ["Frontend", "UniversalFrontend"]
@@ -748,6 +746,9 @@ class UniversalFrontend:
                 image_path = _find_image_path(
                     self.ctx.document_dir, image_def.dxf.filename
                 )
+                # Pillow is imported only when an image is loaded, not for every drawing.
+                import PIL.Image
+
                 with contextlib.suppress(FileNotFoundError):
                     loaded_image = PIL.Image.open(image_path)
 
@@ -759,6 +760,8 @@ class UniversalFrontend:
                     # note: this is only an approximation.
                     # Unclear what the exact operation AutoCAD uses
                     amount = image.dxf.contrast / 50
+                    import PIL.ImageEnhance
+
                     loaded_image = PIL.ImageEnhance.Contrast(loaded_image).enhance(  # type: ignore
                         amount
                     )
@@ -1117,6 +1120,8 @@ def _draw_viewports(frontend: UniversalFrontend, viewports: list[Viewport]) -> N
 def _blend_image_towards(
     image: PIL.Image.Image, amount: float, color: RGB | RGBA
 ) -> PIL.Image.Image:
+    import PIL.Image
+
     original_alpha = image.split()[-1]
     destination = PIL.Image.new("RGBA", image.size, color)
     updated_image = PIL.Image.blend(image, destination, amount)
@@ -1125,6 +1130,8 @@ def _blend_image_towards(
 
 
 def _multiply_alpha(image: PIL.Image.Image, amount: float) -> PIL.Image.Image:
+    import PIL.Image
+
     output_image = np.array(image, dtype=np.float64)
     output_image[:, :, 3] *= amount
     return PIL.Image.fromarray(output_image.astype(np.uint8), "RGBA")
