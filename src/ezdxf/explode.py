@@ -169,6 +169,7 @@ def virtual_block_reference_entities(
     skipped_entity_callback: Optional[Callable[[DXFGraphic, str], None]] = None,
     redraw_order=False,
     copy_strategy=default_copy,
+    keep_skewed_inserts=False,
 ) -> Iterable[DXFGraphic]:
     """Yields 'virtual' parts of block reference `block_ref`.
 
@@ -192,6 +193,10 @@ def virtual_block_reference_entities(
             is not supported and so was skipped.
         redraw_order: yield entities in ascending redraw order if ``True``
         copy_strategy: customizable copy strategy
+        keep_skewed_inserts: yield a nested INSERT entity which can not represent
+            the transformation as virtual INSERT entity with an extra
+            transformation, see :meth:`Insert.keep_transformation`, instead of
+            its transformed content
 
     .. warning::
 
@@ -245,6 +250,11 @@ def virtual_block_reference_entities(
                 else:
                     skipped_entity_callback(entity, "unsupported non-uniform scaling")
             except InsertTransformationError:
+                if keep_skewed_inserts and entity.dxftype() == "INSERT":
+                    # Keep the INSERT entity, matrix44() applies the transformation
+                    # which the DXF attributes can not represent.
+                    yield entity.keep_transformation(m)
+                    continue
                 # INSERT entity can not be represented in the target coordinate
                 # system defined by transformation matrix `m`.
                 # A MINSERT whose row/column spacing is no longer orthogonal

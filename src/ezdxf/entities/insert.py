@@ -61,6 +61,7 @@ from .dxfgfx import (
     acdb_entity_group_codes,
 )
 from .subentity import LinkedEntities
+from .copy import default_copy
 from .attrib import Attrib
 
 if TYPE_CHECKING:
@@ -180,6 +181,45 @@ class Insert(LinkedEntities):
     DXFTYPE = "INSERT"
     DXFATTRIBS = DXFAttributes(base_class, acdb_entity, acdb_block_reference)
 
+    def __init__(self) -> None:
+        super().__init__()
+        # Transformation of a virtual INSERT which the DXF attributes can not
+        # represent, see keep_transformation().
+        self._extra_matrix: Optional[Matrix44] = None
+
+    def copy_data(self, entity: Self, copy_strategy=default_copy) -> None:
+        """Copy the ATTRIB entities and the extra transformation. (internal API)"""
+        super().copy_data(entity, copy_strategy)
+        if self._extra_matrix is not None:
+            entity._extra_matrix = self._extra_matrix.copy()
+
+    @property
+    def has_extra_transformation(self) -> bool:
+        """Returns ``True`` for a virtual INSERT entity that has a transformation
+        which the DXF attributes can not represent, see :meth:`keep_transformation`.
+        """
+        return self._extra_matrix is not None
+
+    def keep_transformation(self, m: Matrix44) -> Insert:
+        """Transform a virtual INSERT entity by a transformation matrix `m` which
+        the DXF attributes can not represent, e.g. a non-orthogonal target
+        coordinate system.
+
+        The DXF attributes are not changed, :meth:`matrix44` returns the matrix of
+        the DXF attributes transformed by `m`. The attached ATTRIB entities are
+        transformed by `m`. Such an entity can not be exported.
+
+        (internal API)
+        """
+        if self._extra_matrix is None:
+            self._extra_matrix = m.copy()
+        else:
+            self._extra_matrix = self._extra_matrix @ m
+        for attrib in self.attribs:
+            attrib.transform(m)
+        self.post_transform(m)
+        return self
+
     @property
     def attribs(self) -> list[Attrib]:
         return self._sub_entities  # type: ignore
@@ -229,6 +269,11 @@ class Insert(LinkedEntities):
         )
 
     def export_dxf(self, tagwriter: AbstractTagWriter):
+        if self._extra_matrix is not None:
+            raise InsertTransformationError(
+                "INSERT entity with a transformation which the DXF attributes can "
+                "not represent can not be exported."
+            )
         super().export_dxf(tagwriter)
         # Do no export SEQEND if no ATTRIBS attached:
         if self.attribs_follow:
@@ -469,6 +514,8 @@ class Insert(LinkedEntities):
         :class:`InsertTransformationError` will be raised in that case.
 
         """
+        if self._extra_matrix is not None:
+            return self.keep_transformation(m)
         dxf = self.dxf
         source_system = InsertCoordinateSystem(
             insert=Vec3(dxf.insert),
@@ -592,6 +639,8 @@ class Insert(LinkedEntities):
         and `dz` in z-axis.
 
         """
+        if self._extra_matrix is not None:
+            return self.keep_transformation(Matrix44.translate(dx, dy, dz))
         ocs = self.ocs()
         self.dxf.insert = ocs.from_wcs(Vec3(dx, dy, dz) + ocs.to_wcs(self.dxf.insert))
         for attrib in self.attribs:
@@ -627,6 +676,8 @@ class Insert(LinkedEntities):
 
         # set translation
         m.set_row(3, insert.xyz)
+        if self._extra_matrix is not None:
+            m = m @ self._extra_matrix
         return m
 
     def ucs(self):
@@ -699,6 +750,7 @@ class Insert(LinkedEntities):
         *,
         skipped_entity_callback: Optional[Callable[[DXFGraphic, str], None]] = None,
         redraw_order=False,
+        keep_skewed_inserts=False,
     ) -> Iterator[DXFGraphic]:
         """
         Yields the transformed referenced block content as virtual entities.
@@ -739,12 +791,17 @@ class Insert(LinkedEntities):
             skipped_entity_callback: called whenever the transformation of an
                 entity is not supported and so was skipped
             redraw_order: yield entities in ascending redraw order if ``True``
+            keep_skewed_inserts: yield a nested INSERT entity which can not
+                represent the transformation as virtual INSERT entity with an
+                extra transformation, see :meth:`keep_transformation`, instead
+                of its transformed content. Such an entity can not be exported.
 
         """
         for e in virtual_block_reference_entities(
             self,
             skipped_entity_callback=skipped_entity_callback,
             redraw_order=redraw_order,
+            keep_skewed_inserts=keep_skewed_inserts,
         ):
             e.set_source_block_reference(self)
             yield e
@@ -769,6 +826,8 @@ class Insert(LinkedEntities):
                 return
             # The grid offset is in the INSERT OCS. ATTRIBs can have their own OCS.
             delta = insert.ocs().to_wcs(offset)
+            if insert._extra_matrix is not None:
+                delta = insert._extra_matrix.transform_direction(delta)
             for attrib in insert.attribs:
                 if attrib.has_embedded_mtext_entity:
                     attrib.transform(Matrix44.translate(*delta))
