@@ -5,6 +5,7 @@ import math
 
 import ezdxf
 from ezdxf.entities import Hatch, BoundaryPathType, EdgeType
+from ezdxf.entities.gradient import Gradient
 from ezdxf.lldxf.tagwriter import TagCollector, Tags
 from ezdxf.lldxf import const
 from ezdxf.math import Vec3
@@ -370,6 +371,57 @@ def test_create_gradient_low_level_dxf_tags(hatch):
         assert tags.has_tag(code) is True, "missing required tag: %d" % code
     assert 2 == len(tags.find_all(463))
     assert 2 == len(tags.find_all(421))
+
+
+def test_new_gradient_has_predefined_type_and_values_0_and_1(hatch):
+    hatch.set_gradient((10, 10, 10), (250, 250, 250))
+    gdata = hatch.gradient
+    assert gdata.user_defined == 0
+    assert gdata.value1 == 0.0
+    assert gdata.value2 == 1.0
+
+
+def test_load_gradient_type_and_values():
+    gdata = Gradient.load_tags(Tags.from_text(USER_DEFINED_GRADIENT))
+    assert gdata.user_defined == 1
+    assert gdata.value1 == 0.25
+    assert gdata.value2 == 0.75
+    assert gdata.color1 == (255, 0, 0)
+    assert gdata.color2 == (0, 0, 255)
+
+
+def test_export_gradient_type_and_values():
+    gdata = Gradient.load_tags(Tags.from_text(USER_DEFINED_GRADIENT))
+    tags = TagCollector.dxftags(gdata)
+    assert tags.get_first_value(451) == 1
+    assert [tag.value for tag in tags.find_all(463)] == [0.25, 0.75]
+
+
+USER_DEFINED_GRADIENT = """450
+1
+451
+1
+460
+0.0
+461
+0.0
+452
+0
+462
+0.0
+453
+2
+463
+0.25
+421
+16711680
+463
+0.75
+421
+255
+470
+LINEAR
+"""
 
 
 def test_remove_gradient_data(hatch):
