@@ -3,7 +3,7 @@
 import pytest
 import math
 from ezdxf.math import Matrix44, Vec3, Z_AXIS, arc_angle_span_deg
-from ezdxf.math.transformtools import OCSTransform
+from ezdxf.math.transformtools import OCSTransform, transform_extrusion
 
 
 def test_transform_angle_without_ocs():
@@ -184,6 +184,20 @@ class TestTransformCCWAngles:
         )
         assert wcs_start.isclose(expected_start)
         assert wcs_end.isclose(expected_end)
+
+
+
+@pytest.mark.parametrize("angle", [45, 135])
+def test_equal_axes_which_are_not_orthogonal_are_not_uniform(angle):
+    # The rotated axes have equal lengths after the non-uniform scaling,
+    # but they are not orthogonal.
+    m = Matrix44.z_rotate(math.radians(angle)) @ Matrix44.scale(2, 1, 1)
+    assert transform_extrusion(Z_AXIS, m)[1] is False
+
+
+def test_rotated_uniform_scaling_is_uniform():
+    m = Matrix44.z_rotate(math.radians(45)) @ Matrix44.scale(2, 2, 1)
+    assert transform_extrusion(Z_AXIS, m)[1] is True
 
 
 if __name__ == "__main__":

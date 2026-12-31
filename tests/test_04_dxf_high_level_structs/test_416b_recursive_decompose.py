@@ -322,6 +322,17 @@ def _assert_same_matrix(actual, expected):
         assert got == pytest.approx(want, abs=1e-9)
 
 
+def _on_ellipse(ellipse, point) -> bool:
+    """`point` lies on the ELLIPSE entity."""
+    e = ellipse.construction_tool()
+    major = Vec3(e.major_axis)
+    minor = Vec3(e.minor_axis)
+    d = Vec3(point) - Vec3(e.center)
+    u = d.dot(major) / major.magnitude_square
+    v = d.dot(minor) / minor.magnitude_square
+    return math.isclose(u * u + v * v, 1.0, abs_tol=1e-9)
+
+
 def _edge_ends(hatch):
     points = []
     for boundary_path in hatch.paths:
@@ -486,6 +497,27 @@ class TestKeepSkewedInserts:
             assert nested.has_extra_transformation is True
             expected = inner @ cell.matrix44() @ outer.matrix44()
             _assert_same_matrix(nested.matrix44(), expected)
+
+
+    @pytest.mark.parametrize("keep", [True, False])
+    @pytest.mark.parametrize("angle", [45, 135])
+    def test_circle_in_skew_with_equal_axes_is_an_ellipse(self, keep, angle):
+        doc = ezdxf.new()
+        doc.blocks.new("C").add_circle((2, 0), 1)
+        doc.blocks.new("OUT").add_blockref("C", (0, 0), dxfattribs={"rotation": angle})
+        outer = doc.modelspace().add_blockref(
+            "OUT", (0, 0), dxfattribs={"xscale": 2, "yscale": 1}
+        )
+        entities = list(outer.virtual_entities(keep_skewed_inserts=keep))
+        if keep:
+            (insert,) = entities
+            entities = list(insert.virtual_entities())
+        (ellipse,) = entities
+        assert ellipse.dxftype() == "ELLIPSE"
+        m = doc.blocks.get("OUT")[0].matrix44() @ outer.matrix44()
+        for t in range(0, 360, 30):
+            p = m.transform((2 + math.cos(math.radians(t)), math.sin(math.radians(t))))
+            assert _on_ellipse(ellipse, p), t
 
 
 if __name__ == "__main__":

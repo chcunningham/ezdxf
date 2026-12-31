@@ -91,9 +91,16 @@ def transform_extrusion(extrusion: UVec, m: Matrix44) -> tuple[Vec3, bool]:
     ocs_y_axis_in_wcs = ocs.to_wcs(Y_AXIS)
     x_axis, y_axis = m.transform_directions((ocs_x_axis_in_wcs, ocs_y_axis_in_wcs))
 
-    # Check for uniform scaled xy-plane:
+    # Check for uniform scaled xy-plane, the transformed axes have to be
+    # orthogonal:
     is_uniform = math.isclose(
         x_axis.magnitude_square, y_axis.magnitude_square, abs_tol=1e-9
+    ) and (
+        x_axis.is_null
+        or y_axis.is_null
+        or math.isclose(
+            x_axis.normalize().dot(y_axis.normalize()), 0.0, abs_tol=1e-9
+        )
     )
     new_extrusion = x_axis.cross(y_axis).normalize()
     return new_extrusion, is_uniform
