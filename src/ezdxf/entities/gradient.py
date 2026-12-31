@@ -56,6 +56,13 @@ class Gradient:
         # 1 = use a smooth transition between color1 and a specified tint
         self.one_color: int = 0
 
+        # 0 = predefined gradient by name, 1 = user-defined gradient (group code 451)
+        self.user_defined: int = 0
+
+        # position of color1 and color2 in the gradient from 0 to 1 (group code 463)
+        self.value1: float = 0.0
+        self.value2: float = 1.0
+
         # Use degree NOT radians for rotation, because there should be one
         # system for all angles:
         self.rotation: float = 0.0
@@ -70,8 +77,17 @@ class Gradient:
         gdata.kind = tags[0].value  # 0 = solid; 1 = gradient
         first_color_value = True
         first_aci_value = True
+        first_value = True
         for code, value in tags:
-            if code == 460:
+            if code == 451:
+                gdata.user_defined = value
+            elif code == 463:
+                if first_value:
+                    gdata.value1 = value
+                    first_value = False
+                else:
+                    gdata.value2 = value
+            elif code == 460:
                 gdata.rotation = math.degrees(value)
             elif code == 461:
                 gdata.centered = value
@@ -101,7 +117,7 @@ class Gradient:
         # Tag order matters!
         write_tag = tagwriter.write_tag2
         write_tag(450, self.kind)  # gradient or solid
-        write_tag(451, 0)  # reserved for the future
+        write_tag(451, self.user_defined)
 
         # rotation angle in radians:
         write_tag(460, math.radians(self.rotation))
@@ -110,13 +126,13 @@ class Gradient:
         write_tag(462, self.tint)
         write_tag(453, self.number_of_colors)
         if self.number_of_colors > 0:
-            write_tag(463, 0)  # first value, see DXF standard
+            write_tag(463, self.value1)  # first value, see DXF standard
             if self.aci1 is not None:
                 # code 63 "color as ACI" could be left off
                 write_tag(63, self.aci1)
             write_tag(421, rgb2int(self.color1))  # first color
         if self.number_of_colors > 1:
-            write_tag(463, 1)  # second value, see DXF standard
+            write_tag(463, self.value2)  # second value, see DXF standard
             if self.aci2 is not None:
                 # code 63 "color as ACI" could be left off
                 write_tag(63, self.aci2)

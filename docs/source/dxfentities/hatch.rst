@@ -562,6 +562,21 @@ Hatch Gradient Fill Class
         Specifies the tint (:attr:`color1` mixed with white) of a color to be
         used for a gradient fill of one color. (read/write)
 
+    .. attribute:: user_defined
+
+        0 for a predefined gradient by its name, 1 for a user-defined gradient,
+        DXF group code 451. (read/write)
+
+    .. attribute:: value1
+
+        Position of :attr:`color1` in the gradient in the range from 0 to 1,
+        the first DXF group code 463, default is 0. (read/write)
+
+    .. attribute:: value2
+
+        Position of :attr:`color2` in the gradient in the range from 0 to 1,
+        the second DXF group code 463, default is 1. (read/write)
+
 .. seealso::
 
     :ref:`tut_hatch_pattern`
