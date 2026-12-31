@@ -923,7 +923,10 @@ class UniversalFrontend:
             # draw_entities() includes the visibility check:
             self.draw_entities(
                 insert.virtual_entities(
-                    skipped_entity_callback=self.skip_entity
+                    skipped_entity_callback=self.skip_entity,
+                    # A nested INSERT keeps its own properties, clipping path
+                    # and ATTRIBs, also when it can not represent the transformation:
+                    keep_skewed_inserts=True,
                     # TODO: redraw_order=True?
                 )
             )
